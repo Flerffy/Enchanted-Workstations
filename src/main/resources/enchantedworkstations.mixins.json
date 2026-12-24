@@ -3,6 +3,8 @@
   "package": "io.github.flerffy.enchantedworkstations.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CraftingMenuMixin",
+    "ResultSlotMixin",
     "CraftingTableItemMixin",
     "CraftingTableBlockMixin",
     "PistonBaseBlockMixin",
