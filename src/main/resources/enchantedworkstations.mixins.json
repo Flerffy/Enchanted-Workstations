@@ -2,7 +2,12 @@
   "required": true,
   "package": "io.github.flerffy.enchantedworkstations.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["CraftingTableItemMixin"],
+  "mixins": [
+    "CraftingTableItemMixin",
+    "CraftingTableBlockMixin",
+    "PistonBaseBlockMixin",
+    "MovingPistonBlockMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
