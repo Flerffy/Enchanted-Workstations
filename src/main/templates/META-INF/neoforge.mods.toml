@@ -24,3 +24,6 @@ Enchant existing workstations in Minecraft.
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+[[mixins]]
+config="enchantedworkstations.mixins.json"

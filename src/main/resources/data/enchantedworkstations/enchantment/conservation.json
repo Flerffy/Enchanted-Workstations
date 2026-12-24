@@ -1,0 +1,18 @@
+{
+  "description": {
+    "translate": "enchantment.enchantedworkstations.conservation"
+  },
+  "supported_items": "minecraft:crafting_table",
+  "weight": 5,
+  "max_level": 5,
+  "min_cost": {
+    "base": 1,
+    "per_level_above_first": 8
+  },
+  "max_cost": {
+    "base": 51,
+    "per_level_above_first": 8
+  },
+  "anvil_cost": 2,
+  "slots": ["mainhand"]
+}

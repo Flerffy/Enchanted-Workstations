@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "io.github.flerffy.enchantedworkstations.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["CraftingTableItemMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
