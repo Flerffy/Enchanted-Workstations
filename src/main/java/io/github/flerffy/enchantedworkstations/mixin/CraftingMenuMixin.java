@@ -92,12 +92,14 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId != CraftingMenu.RESULT_SLOT || !(player.level() instanceof ServerLevel)) {
+        if (slotId != CraftingMenu.RESULT_SLOT || !(player.level() instanceof ServerLevel server)) {
             super.clicked(slotId, button, clickType, player);
             return;
         }
 
-        if (enchantedworkstations$doubled && getSlot(slotId).hasItem() && !enchantedworkstations$canDouble()) {
+        if (getSlot(slotId).hasItem() && enchantedworkstations$needsRefresh(server)) {
+            enchantedworkstations$overflow = ItemStack.EMPTY;
+            enchantedworkstations$doubled = false;
             slotsChanged(resultSlots);
             return;
         }
@@ -112,6 +114,18 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             enchantedworkstations$refundPercent = 0;
             enchantedworkstations$remainingCrafts = -1;
         }
+    }
+
+    @Unique
+    private boolean enchantedworkstations$needsRefresh(ServerLevel server) {
+        boolean canDouble = getSlot(CraftingMenu.RESULT_SLOT).getItem().isStackable() && enchantedworkstations$canDouble();
+        if (canDouble != enchantedworkstations$doubled) {
+            return true;
+        }
+
+        // Detects replaced recipes by comparing holders because a reload can reuse the ID with a different output.
+        var recipe = resultSlots.getRecipeUsed();
+        return canDouble && recipe != null && server.getRecipeManager().byKey(recipe.id()).orElse(null) != recipe;
     }
 
     // Preserves recipe eligibility by checking before each transfer because vanilla clears the recipe on pickup.
