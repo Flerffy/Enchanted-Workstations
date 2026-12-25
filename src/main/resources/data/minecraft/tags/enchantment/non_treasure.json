@@ -1,3 +1,6 @@
 {
-  "values": ["enchantedworkstations:conservation"]
+  "values": [
+    "enchantedworkstations:conservation",
+    "enchantedworkstations:measured"
+  ]
 }
