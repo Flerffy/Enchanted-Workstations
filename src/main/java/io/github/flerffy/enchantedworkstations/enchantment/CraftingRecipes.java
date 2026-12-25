@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static java.util.Objects.requireNonNull;
+
 @EventBusSubscriber(modid = EnchantedWorkstations.MOD_ID)
 public final class CraftingRecipes {
     private static final List<String> ORIGINAL_DEFAULTS = List.of(
@@ -68,13 +70,13 @@ public final class CraftingRecipes {
         Map<Item, Set<Item>> outputsByInput = new HashMap<>();
         Map<ResourceLocation, Conversion> candidates = new HashMap<>();
 
-        for (var holder : server.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+        for (var holder : server.getRecipeManager().getAllRecipesFor(requireNonNull(RecipeType.CRAFTING))) {
             var recipe = holder.value();
             if (recipe.isSpecial() || !(recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe)) {
                 continue;
             }
 
-            ItemStack result = recipe.getResultItem(server.registryAccess());
+            ItemStack result = recipe.getResultItem(requireNonNull(server.registryAccess()));
             if (result.isEmpty()) {
                 continue;
             }

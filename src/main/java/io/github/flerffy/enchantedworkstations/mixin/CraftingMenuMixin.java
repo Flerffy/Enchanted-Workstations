@@ -25,6 +25,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+import static java.util.Objects.requireNonNull;
+
 @Mixin(CraftingMenu.class)
 abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingRecipe> implements CraftingSession {
     @Shadow @Final private ContainerLevelAccess access;
@@ -50,7 +54,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
     @Unique
     private boolean enchantedworkstations$canDouble() {
         return access.evaluate((level, position) -> level instanceof ServerLevel server
-                && Measured.applies(server, position, resultSlots.getRecipeUsed()), false);
+                && Measured.applies(server, requireNonNull(position), resultSlots.getRecipeUsed()), false);
     }
 
     @Override
@@ -87,10 +91,11 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             return 0;
         }
         return access.evaluate((level, position) -> level == server
-                ? Conservation.refundPercent(server, position, resultSlots.getRecipeUsed()) : 0, 0);
+                ? Conservation.refundPercent(server, requireNonNull(position), resultSlots.getRecipeUsed()) : 0, 0);
     }
 
     @Override
+    @ParametersAreNonnullByDefault
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (slotId != CraftingMenu.RESULT_SLOT || !(player.level() instanceof ServerLevel server)) {
             super.clicked(slotId, button, clickType, player);
@@ -100,7 +105,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
         if (getSlot(slotId).hasItem() && enchantedworkstations$needsRefresh(server)) {
             enchantedworkstations$overflow = ItemStack.EMPTY;
             enchantedworkstations$doubled = false;
-            slotsChanged(resultSlots);
+            slotsChanged(requireNonNull(resultSlots));
             return;
         }
         try {
@@ -125,7 +130,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
 
         // Detects replaced recipes by comparing holders because a reload can reuse the ID with a different output.
         var recipe = resultSlots.getRecipeUsed();
-        return canDouble && recipe != null && server.getRecipeManager().byKey(recipe.id()).orElse(null) != recipe;
+        return canDouble && recipe != null && server.getRecipeManager().byKey(requireNonNull(recipe.id())).orElse(null) != recipe;
     }
 
     // Preserves recipe eligibility by checking before each transfer because vanilla clears the recipe on pickup.

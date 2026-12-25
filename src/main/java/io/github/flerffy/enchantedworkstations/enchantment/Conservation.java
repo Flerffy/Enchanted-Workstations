@@ -16,13 +16,18 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Blocks;
 
-public final class Conservation {
-    private static final ResourceKey<Enchantment> CONSERVATION = ResourceKey.create(Registries.ENCHANTMENT,
-            ResourceLocation.fromNamespaceAndPath(EnchantedWorkstations.MOD_ID, "conservation"));
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
-    public static int refundPercent(ServerLevel level, BlockPos position, RecipeHolder<?> recipe) {
+import static java.util.Objects.requireNonNull;
+
+public final class Conservation {
+    private static final ResourceKey<Enchantment> CONSERVATION = ResourceKey.create(requireNonNull(Registries.ENCHANTMENT),
+            requireNonNull(ResourceLocation.fromNamespaceAndPath(EnchantedWorkstations.MOD_ID, "conservation")));
+
+    public static int refundPercent(ServerLevel level, @Nonnull BlockPos position, @Nullable RecipeHolder<?> recipe) {
         if (recipe == null || !ServerConfig.CONSERVATION_ENABLED.get() || !level.isLoaded(position)
-                || !level.getBlockState(position).is(Blocks.CRAFTING_TABLE)) {
+                || level.getBlockState(position).getBlock() != Blocks.CRAFTING_TABLE) {
             return 0;
         }
 
@@ -31,8 +36,8 @@ public final class Conservation {
             return 0;
         }
 
-        int rank = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolder(CONSERVATION).map(enchantments::getLevel).orElse(0);
+        int rank = level.registryAccess().registryOrThrow(requireNonNull(Registries.ENCHANTMENT))
+                .getHolder(requireNonNull(CONSERVATION)).map(enchantments::getLevel).orElse(0);
         int effectiveRank = Math.min(rank, ServerConfig.MAX_LEVEL.get());
         return Math.min(100, effectiveRank * ServerConfig.REFUND_PERCENT_PER_LEVEL.get());
     }

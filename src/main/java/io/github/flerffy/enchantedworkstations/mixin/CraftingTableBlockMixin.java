@@ -20,8 +20,13 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.spongepowered.asm.mixin.Mixin;
 
+import javax.annotation.Nullable;
+import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.List;
 
+import static java.util.Objects.requireNonNull;
+
+@ParametersAreNonnullByDefault
 @Mixin(CraftingTableBlock.class)
 abstract class CraftingTableBlockMixin extends Block {
     private CraftingTableBlockMixin(Properties properties) {
@@ -29,16 +34,16 @@ abstract class CraftingTableBlockMixin extends Block {
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos position, BlockState state, LivingEntity placer, ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos position, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, position, state, placer, stack);
-        if (level instanceof ServerLevel server && state.is(Blocks.CRAFTING_TABLE) && stack.is(Items.CRAFTING_TABLE)) {
-            TableEnchantments.set(server, position, stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        if (level instanceof ServerLevel server && state.getBlock() == Blocks.CRAFTING_TABLE && stack.getItem() == Items.CRAFTING_TABLE) {
+            TableEnchantments.set(server, position, stack.getTagEnchantments());
         }
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos position, BlockState replacement, boolean moving) {
-        if (level instanceof ServerLevel server && state.is(Blocks.CRAFTING_TABLE) && !replacement.is(Blocks.CRAFTING_TABLE)) {
+        if (level instanceof ServerLevel server && state.getBlock() == Blocks.CRAFTING_TABLE && replacement.getBlock() != Blocks.CRAFTING_TABLE) {
             TableEnchantments.set(server, position, ItemEnchantments.EMPTY);
         }
         super.onRemove(state, level, position, replacement, moving);
@@ -47,7 +52,7 @@ abstract class CraftingTableBlockMixin extends Block {
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos position, Player player,
                                        boolean willHarvest, FluidState fluid) {
-        if (!(level instanceof ServerLevel server) || !willHarvest || !state.is(Blocks.CRAFTING_TABLE)) {
+        if (!(level instanceof ServerLevel server) || !willHarvest || state.getBlock() != Blocks.CRAFTING_TABLE) {
             return super.onDestroyedByPlayer(state, level, position, player, willHarvest, fluid);
         }
 
@@ -62,7 +67,7 @@ abstract class CraftingTableBlockMixin extends Block {
 
     @Override
     public void playerDestroy(Level level, Player player, BlockPos position, BlockState state,
-                              BlockEntity blockEntity, ItemStack tool) {
+                              @Nullable BlockEntity blockEntity, ItemStack tool) {
         try {
             super.playerDestroy(level, player, position, state, blockEntity, tool);
         } finally {
@@ -73,13 +78,14 @@ abstract class CraftingTableBlockMixin extends Block {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = super.getDrops(state, params);
-        if (!state.is(Blocks.CRAFTING_TABLE) || drops.isEmpty()) {
+        if (state.getBlock() != Blocks.CRAFTING_TABLE || drops.isEmpty()) {
             return drops;
         }
 
-        BlockPos position = BlockPos.containing(params.getParameter(LootContextParams.ORIGIN));
+        var origin = params.getParameter(requireNonNull(LootContextParams.ORIGIN));
+        BlockPos position = BlockPos.containing(requireNonNull(origin));
         ItemEnchantments enchantments = TableEnchantments.get(params.getLevel(), position);
-        if (params.getOptionalParameter(LootContextParams.THIS_ENTITY) instanceof Player player) {
+        if (params.getOptionalParameter(requireNonNull(LootContextParams.THIS_ENTITY)) instanceof Player player) {
             TableEnchantments.Entry harvest = player.getExistingDataOrNull(TableEnchantments.HARVEST);
             if (harvest != null && harvest.position().equals(position)) {
                 enchantments = harvest.enchantments();
@@ -88,8 +94,8 @@ abstract class CraftingTableBlockMixin extends Block {
 
         if (!enchantments.isEmpty()) {
             for (ItemStack drop : drops) {
-                if (drop.is(Items.CRAFTING_TABLE) && drop.getCount() == 1) {
-                    drop.set(DataComponents.ENCHANTMENTS, enchantments);
+                if (drop.getItem() == Items.CRAFTING_TABLE && drop.getCount() == 1) {
+                    drop.set(requireNonNull(DataComponents.ENCHANTMENTS), enchantments);
                     break;
                 }
             }

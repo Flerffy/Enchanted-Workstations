@@ -15,7 +15,7 @@ abstract class CraftingTableItemMixin {
     // Preserves the check for existing enchantments by changing only the item's eligibility.
     @Inject(method = "isEnchantable", at = @At("HEAD"), cancellable = true)
     private void allowCraftingTableEnchanting(ItemStack stack, CallbackInfoReturnable<Boolean> result) {
-        if (stack.is(Items.CRAFTING_TABLE)) {
+        if (stack.getItem() == Items.CRAFTING_TABLE) {
             result.setReturnValue(true);
         }
     }

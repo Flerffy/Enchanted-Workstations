@@ -25,23 +25,35 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
+import javax.annotation.Nonnull;
+
+import static java.util.Objects.requireNonNull;
+
 @EventBusSubscriber(modid = EnchantedWorkstations.MOD_ID, value = Dist.CLIENT)
 public final class TableGlintRenderer {
     private static final int RANGE = 64;
-    private static final RandomSource RANDOM = RandomSource.create();
+    @Nonnull
+    private static final RandomSource RANDOM = requireNonNull(RandomSource.create());
 
-    // Prevents flicker by offsetting the glint because terrain and overlay vertices round differently.
-    private static final RenderType GLINT = RenderType.create(
-            "enchantedworkstations_table_glint", DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS, 1536,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RenderStateShard.RENDERTYPE_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(ItemRenderer.ENCHANTED_GLINT_ITEM, true, false))
-                    .setTexturingState(RenderStateShard.GLINT_TEXTURING)
-                    .setTransparencyState(RenderStateShard.GLINT_TRANSPARENCY)
-                    .setLayeringState(RenderStateShard.POLYGON_OFFSET_LAYERING)
-                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
-                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .createCompositeState(false));
+    @Nonnull
+    private static final RenderType GLINT = createGlint();
+
+    @Nonnull
+    private static RenderType createGlint() {
+        var texture = requireNonNull(ItemRenderer.ENCHANTED_GLINT_ITEM);
+        // Prevents flicker by offsetting the glint because terrain and overlay vertices round differently.
+        var state = RenderType.CompositeState.builder()
+                .setShaderState(requireNonNull(RenderStateShard.RENDERTYPE_GLINT_SHADER))
+                .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                .setTexturingState(requireNonNull(RenderStateShard.GLINT_TEXTURING))
+                .setTransparencyState(requireNonNull(RenderStateShard.GLINT_TRANSPARENCY))
+                .setLayeringState(requireNonNull(RenderStateShard.POLYGON_OFFSET_LAYERING))
+                .setDepthTestState(requireNonNull(RenderStateShard.LEQUAL_DEPTH_TEST))
+                .setWriteMaskState(requireNonNull(RenderStateShard.COLOR_WRITE))
+                .createCompositeState(false);
+        return requireNonNull(RenderType.create("enchantedworkstations_table_glint",
+                requireNonNull(DefaultVertexFormat.POSITION_TEX), VertexFormat.Mode.QUADS, 1536, requireNonNull(state)));
+    }
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
@@ -73,13 +85,14 @@ public final class TableGlintRenderer {
                         continue;
                     }
                     BlockState state = chunk.getBlockState(position);
-                    if (!state.is(Blocks.CRAFTING_TABLE)) {
+                    if (state.getBlock() != Blocks.CRAFTING_TABLE) {
                         continue;
                     }
                     poses.pushPose();
                     poses.translate(position.getX() - camera.x, position.getY() - camera.y, position.getZ() - camera.z);
-                    minecraft.getBlockRenderer().renderBatched(state, position, level, poses, buffers.getBuffer(GLINT),
-                            true, RANDOM, ModelData.EMPTY, RenderType.solid());
+                    var vertices = requireNonNull(buffers.getBuffer(GLINT));
+                    minecraft.getBlockRenderer().renderBatched(state, position, level, poses, vertices,
+                            true, RANDOM, requireNonNull(ModelData.EMPTY), requireNonNull(RenderType.solid()));
                     poses.popPose();
                 }
             }

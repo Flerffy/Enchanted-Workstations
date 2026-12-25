@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+import static java.util.Objects.requireNonNull;
+
 @Mixin(PistonBaseBlock.class)
 abstract class PistonBaseBlockMixin {
     // Preserves adjacent tables by transferring each record before the piston overwrites its source.
@@ -22,9 +24,10 @@ abstract class PistonBaseBlockMixin {
     private void moveTableEnchantments(Level level, BlockEntity entity, Operation<Void> install) {
         install.call(level, entity);
         if (level instanceof ServerLevel server && entity instanceof PistonMovingBlockEntity piston
-                && piston.getMovedState().is(Blocks.CRAFTING_TABLE)) {
+                && piston.getMovedState().getBlock() == Blocks.CRAFTING_TABLE) {
             BlockPos destination = piston.getBlockPos();
-            BlockPos source = destination.relative(piston.getMovementDirection().getOpposite());
+            var reverseDirection = requireNonNull(piston.getMovementDirection().getOpposite());
+            BlockPos source = requireNonNull(destination.relative(reverseDirection));
             ItemEnchantments enchantments = TableEnchantments.get(server, source);
             if (!enchantments.isEmpty()) {
                 TableEnchantments.set(server, source, ItemEnchantments.EMPTY);

@@ -32,11 +32,11 @@ public final class ServerConfig {
                 .comment("Use * for automatic selection of non-cyclic shaped and shapeless recipes.",
                         "Add recipe IDs to override automatic exclusions, or omit * to allow only listed IDs.",
                         "The original eight-recipe default list also enables automatic selection.")
-                .defineListAllowEmpty("eligibleRecipes", List.of("*"), () -> "minecraft:stick",
+                .defineListAllowEmpty("eligibleRecipes", () -> List.of("*"), () -> "minecraft:stick",
                         value -> "*".equals(value) || isRecipeId(value));
         EXCLUDED_RECIPES = builder
                 .comment("Recipe IDs that never receive refunds. These take precedence over eligibleRecipes.")
-                .defineListAllowEmpty("excludedRecipes", List.<String>of(), () -> "minecraft:iron_block",
+                .defineListAllowEmpty("excludedRecipes", List::of, () -> "minecraft:iron_block",
                         ServerConfig::isRecipeId);
         builder.pop();
 
@@ -45,11 +45,11 @@ public final class ServerConfig {
         MEASURED_RECIPES = builder
                 .comment("Use * for non-cyclic shaped and shapeless recipes. Add IDs to allow exceptions.",
                         "Omit * to double only the listed recipes. Unstackable items are never doubled.")
-                .defineListAllowEmpty("eligibleRecipes", List.of("*"), () -> "minecraft:stick",
+                .defineListAllowEmpty("eligibleRecipes", () -> List.of("*"), () -> "minecraft:stick",
                         value -> "*".equals(value) || isRecipeId(value));
         MEASURED_EXCLUSIONS = builder
                 .comment("Recipe IDs that never receive doubled output. These take precedence over eligibleRecipes.")
-                .defineListAllowEmpty("excludedRecipes", List.<String>of(), () -> "minecraft:iron_block",
+                .defineListAllowEmpty("excludedRecipes", List::of, () -> "minecraft:iron_block",
                         ServerConfig::isRecipeId);
         builder.pop(2);
         SPEC = builder.build();

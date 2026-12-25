@@ -15,17 +15,22 @@ import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import static java.util.Objects.requireNonNull;
+
 public final class TableEnchantments {
     public record Entry(BlockPos position, ItemEnchantments enchantments) {
         private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                BlockPos.CODEC.fieldOf("position").forGetter(Entry::position),
-                ItemEnchantments.CODEC.fieldOf("enchantments").forGetter(Entry::enchantments)
+                BlockPos.CODEC.fieldOf("position").forGetter(entry -> entry.position()),
+                ItemEnchantments.CODEC.fieldOf("enchantments").forGetter(entry -> entry.enchantments())
         ).apply(instance, Entry::new));
     }
 
@@ -37,38 +42,41 @@ public final class TableEnchantments {
             .map(entry -> new Entry(entry.getKey(), entry.getValue())).toList());
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, EnchantedWorkstations.MOD_ID);
+            DeferredRegister.create(requireNonNull(NeoForgeRegistries.ATTACHMENT_TYPES), EnchantedWorkstations.MOD_ID);
 
-    private static final Supplier<AttachmentType<TableEnchantments>> PLACED = ATTACHMENTS.register(
+    @Nonnull private static final Supplier<AttachmentType<TableEnchantments>> PLACED = requireNonNull(ATTACHMENTS.register(
             "crafting_tables_v1", () -> AttachmentType.builder(TableEnchantments::new)
-                    .serialize(CODEC).sync(new GlintSync()).build());
+                    .serialize(requireNonNull(CODEC)).sync(new GlintSync()).build()));
 
-    public static final Supplier<AttachmentType<Entry>> HARVEST = ATTACHMENTS.register(
-            "table_harvest", () -> AttachmentType.builder(() -> new Entry(BlockPos.ZERO, ItemEnchantments.EMPTY)).build());
+    @Nonnull public static final Supplier<AttachmentType<Entry>> HARVEST = requireNonNull(ATTACHMENTS.register(
+            "table_harvest", () -> AttachmentType.builder(() -> new Entry(BlockPos.ZERO, ItemEnchantments.EMPTY)).build()));
 
     private final Map<BlockPos, ItemEnchantments> byPosition = new HashMap<>();
-    private BlockPos changedPosition;
+    @Nullable private BlockPos changedPosition;
 
     public static Set<BlockPos> glintPositions(LevelChunk chunk) {
         TableEnchantments tables = chunk.getExistingDataOrNull(PLACED);
         return tables == null ? Set.of() : Collections.unmodifiableSet(tables.byPosition.keySet());
     }
 
+    @ParametersAreNonnullByDefault
     private static final class GlintSync implements AttachmentSyncHandler<TableEnchantments> {
         @Override
         public void write(RegistryFriendlyByteBuf buffer, TableEnchantments tables, boolean initialSync) {
-            initialSync = initialSync || tables.changedPosition == null;
-            buffer.writeBoolean(initialSync);
-            if (initialSync) {
-                buffer.writeCollection(tables.byPosition.keySet(), RegistryFriendlyByteBuf::writeBlockPos);
+            BlockPos changedPosition = tables.changedPosition;
+            if (initialSync || changedPosition == null) {
+                buffer.writeBoolean(true);
+                buffer.writeCollection(requireNonNull(tables.byPosition.keySet()),
+                        RegistryFriendlyByteBuf::writeBlockPos);
             } else {
-                buffer.writeBlockPos(tables.changedPosition);
-                buffer.writeBoolean(tables.byPosition.containsKey(tables.changedPosition));
+                buffer.writeBoolean(false);
+                buffer.writeBlockPos(changedPosition);
+                buffer.writeBoolean(tables.byPosition.containsKey(changedPosition));
             }
         }
 
         @Override
-        public TableEnchantments read(IAttachmentHolder holder, RegistryFriendlyByteBuf buffer, TableEnchantments previous) {
+        public TableEnchantments read(IAttachmentHolder holder, RegistryFriendlyByteBuf buffer, @Nullable TableEnchantments previous) {
             boolean snapshot = buffer.readBoolean();
             TableEnchantments tables = snapshot || previous == null ? new TableEnchantments() : previous;
             // Keeps levels server-side by using only the map keys for client rendering.
@@ -89,7 +97,7 @@ public final class TableEnchantments {
         }
     }
 
-    public static void register(IEventBus modBus) {
+    public static void register(@Nonnull IEventBus modBus) {
         ATTACHMENTS.register(modBus);
     }
 
@@ -99,7 +107,7 @@ public final class TableEnchantments {
         return tables == null ? ItemEnchantments.EMPTY : tables.byPosition.getOrDefault(position, ItemEnchantments.EMPTY);
     }
 
-    public static void set(ServerLevel level, BlockPos position, ItemEnchantments enchantments) {
+    public static void set(ServerLevel level, @Nonnull BlockPos position, ItemEnchantments enchantments) {
         LevelChunk chunk = level.getChunkAt(position);
         TableEnchantments tables = chunk.getExistingDataOrNull(PLACED);
         if (enchantments.isEmpty()) {
