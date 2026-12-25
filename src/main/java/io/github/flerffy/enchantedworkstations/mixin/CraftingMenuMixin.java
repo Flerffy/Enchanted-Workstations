@@ -1,9 +1,13 @@
 package io.github.flerffy.enchantedworkstations.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import io.github.flerffy.enchantedworkstations.config.ServerConfig;
 import io.github.flerffy.enchantedworkstations.enchantment.Conservation;
+import io.github.flerffy.enchantedworkstations.enchantment.CraftingSession;
+import io.github.flerffy.enchantedworkstations.enchantment.Measured;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -22,14 +26,54 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(CraftingMenu.class)
-abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingRecipe> implements Conservation.CraftingSession {
+abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingRecipe> implements CraftingSession {
     @Shadow @Final private ContainerLevelAccess access;
     @Shadow @Final private ResultContainer resultSlots;
     @Unique private int enchantedworkstations$refundPercent;
     @Unique private int enchantedworkstations$remainingCrafts = -1;
+    @Unique private ItemStack enchantedworkstations$overflow = ItemStack.EMPTY;
+    @Unique private boolean enchantedworkstations$doubled;
 
     private CraftingMenuMixin(MenuType<?> type, int containerId) {
         super(type, containerId);
+    }
+
+    // Keeps the preview and pickup identical by changing the result before vanilla sends it to the client.
+    @ModifyExpressionValue(method = "slotChangedCraftingGrid", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/item/crafting/CraftingRecipe;assemble("
+                    + "Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/core/HolderLookup$Provider;)"
+                    + "Lnet/minecraft/world/item/ItemStack;"))
+    private static ItemStack prepareTableResult(ItemStack output, AbstractContainerMenu menu) {
+        return menu instanceof CraftingSession session ? session.enchantedworkstations$prepareResult(output) : output;
+    }
+
+    @Unique
+    private boolean enchantedworkstations$canDouble() {
+        return access.evaluate((level, position) -> level instanceof ServerLevel server
+                && Measured.applies(server, position, resultSlots.getRecipeUsed()), false);
+    }
+
+    @Override
+    public ItemStack enchantedworkstations$prepareResult(ItemStack output) {
+        enchantedworkstations$overflow = ItemStack.EMPTY;
+        enchantedworkstations$doubled = !output.isEmpty() && output.isStackable() && enchantedworkstations$canDouble();
+        if (!enchantedworkstations$doubled) {
+            return output;
+        }
+
+        int total = output.getCount() * 2;
+        int limit = output.getMaxStackSize();
+        if (total > limit) {
+            enchantedworkstations$overflow = output.copyWithCount(total - limit);
+        }
+        return output.copyWithCount(Math.min(total, limit));
+    }
+
+    @Override
+    public ItemStack enchantedworkstations$takeOverflow() {
+        ItemStack overflow = enchantedworkstations$overflow;
+        enchantedworkstations$overflow = ItemStack.EMPTY;
+        return overflow;
     }
 
     @Override
@@ -53,6 +97,10 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             return;
         }
 
+        if (enchantedworkstations$doubled && getSlot(slotId).hasItem() && !enchantedworkstations$canDouble()) {
+            slotsChanged(resultSlots);
+            return;
+        }
         try {
             if (clickType == ClickType.QUICK_MOVE) {
                 enchantedworkstations$remainingCrafts = ServerConfig.MAX_CRAFTS_PER_SHIFT_CLICK.get();

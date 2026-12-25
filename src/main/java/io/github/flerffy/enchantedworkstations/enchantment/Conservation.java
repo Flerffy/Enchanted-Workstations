@@ -17,10 +17,6 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Blocks;
 
 public final class Conservation {
-    public interface CraftingSession {
-        int enchantedworkstations$getRefundPercent();
-    }
-
     private static final ResourceKey<Enchantment> CONSERVATION = ResourceKey.create(Registries.ENCHANTMENT,
             ResourceLocation.fromNamespaceAndPath(EnchantedWorkstations.MOD_ID, "conservation"));
 
@@ -31,7 +27,7 @@ public final class Conservation {
         }
 
         var enchantments = TableEnchantments.get(level, position);
-        if (enchantments.isEmpty() || !ConservationRecipes.isEligible(recipe.id())) {
+        if (enchantments.isEmpty() || !CraftingRecipes.allowsConservation(recipe.id())) {
             return 0;
         }
 

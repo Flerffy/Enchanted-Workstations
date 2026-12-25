@@ -14,9 +14,14 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ELIGIBLE_RECIPES;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> EXCLUDED_RECIPES;
 
+    public static final ModConfigSpec.BooleanValue MEASURED_ENABLED;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> MEASURED_RECIPES;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> MEASURED_EXCLUSIONS;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-        builder.push("craftingTable.conservation");
+        builder.push("craftingTable");
+        builder.push("conservation");
         CONSERVATION_ENABLED = builder.define("enabled", true);
         MAX_LEVEL = builder.defineInRange("maxLevel", 5, 1, 5);
         REFUND_PERCENT_PER_LEVEL = builder.defineInRange("refundPercentPerLevel", 10, 0, 100);
@@ -34,6 +39,19 @@ public final class ServerConfig {
                 .defineListAllowEmpty("excludedRecipes", List.<String>of(), () -> "minecraft:iron_block",
                         ServerConfig::isRecipeId);
         builder.pop();
+
+        builder.push("measured");
+        MEASURED_ENABLED = builder.define("enabled", true);
+        MEASURED_RECIPES = builder
+                .comment("Use * for non-cyclic shaped and shapeless recipes. Add IDs to allow exceptions.",
+                        "Omit * to double only the listed recipes. Unstackable items are never doubled.")
+                .defineListAllowEmpty("eligibleRecipes", List.of("*"), () -> "minecraft:stick",
+                        value -> "*".equals(value) || isRecipeId(value));
+        MEASURED_EXCLUSIONS = builder
+                .comment("Recipe IDs that never receive doubled output. These take precedence over eligibleRecipes.")
+                .defineListAllowEmpty("excludedRecipes", List.<String>of(), () -> "minecraft:iron_block",
+                        ServerConfig::isRecipeId);
+        builder.pop(2);
         SPEC = builder.build();
     }
 

@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 @EventBusSubscriber(modid = EnchantedWorkstations.MOD_ID)
-public final class ConservationRecipes {
+public final class CraftingRecipes {
     private static final List<String> ORIGINAL_DEFAULTS = List.of(
             "minecraft:stick", "minecraft:torch", "minecraft:crafting_table", "minecraft:chest",
             "minecraft:furnace", "minecraft:wooden_pickaxe", "minecraft:bread", "minecraft:cake");
@@ -32,17 +32,23 @@ public final class ConservationRecipes {
 
     private record Conversion(Item output, Set<Item> inputs) {}
 
-    public static boolean isEligible(ResourceLocation recipeId) {
-        String id = recipeId.toString();
-        if (ServerConfig.EXCLUDED_RECIPES.get().contains(id)) {
-            return false;
-        }
-
+    public static boolean allowsConservation(ResourceLocation recipeId) {
         List<? extends String> eligible = ServerConfig.ELIGIBLE_RECIPES.get();
         if (eligible.equals(ORIGINAL_DEFAULTS)) {
-            return automaticRecipes.contains(recipeId);
+            eligible = List.of("*");
         }
-        return eligible.contains(id) || (eligible.contains("*") && automaticRecipes.contains(recipeId));
+        return isEligible(recipeId, eligible, ServerConfig.EXCLUDED_RECIPES.get());
+    }
+
+    public static boolean allowsMeasured(ResourceLocation recipeId) {
+        return isEligible(recipeId, ServerConfig.MEASURED_RECIPES.get(), ServerConfig.MEASURED_EXCLUSIONS.get());
+    }
+
+    private static boolean isEligible(ResourceLocation recipeId, List<? extends String> eligible,
+                                      List<? extends String> excluded) {
+        String id = recipeId.toString();
+        return !excluded.contains(id)
+                && (eligible.contains(id) || (eligible.contains("*") && automaticRecipes.contains(recipeId)));
     }
 
     @SubscribeEvent
