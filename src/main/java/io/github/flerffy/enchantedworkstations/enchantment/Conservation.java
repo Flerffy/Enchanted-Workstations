@@ -31,7 +31,7 @@ public final class Conservation {
         }
 
         var enchantments = TableEnchantments.get(level, position);
-        if (enchantments.isEmpty() || !ServerConfig.ELIGIBLE_RECIPES.get().contains(recipe.id().toString())) {
+        if (enchantments.isEmpty() || !ConservationRecipes.isEligible(recipe.id())) {
             return 0;
         }
 
