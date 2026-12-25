@@ -48,8 +48,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId != CraftingMenu.RESULT_SLOT || !(player.level() instanceof ServerLevel)
-                || (clickType != ClickType.PICKUP && clickType != ClickType.QUICK_MOVE)) {
+        if (slotId != CraftingMenu.RESULT_SLOT || !(player.level() instanceof ServerLevel)) {
             super.clicked(slotId, button, clickType, player);
             return;
         }
@@ -57,7 +56,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
         try {
             if (clickType == ClickType.QUICK_MOVE) {
                 enchantedworkstations$remainingCrafts = ServerConfig.MAX_CRAFTS_PER_SHIFT_CLICK.get();
-            } else {
+            } else if (clickType == ClickType.PICKUP || clickType == ClickType.SWAP || clickType == ClickType.THROW) {
                 enchantedworkstations$refundPercent = enchantedworkstations$calculateRefund(player);
             }
             super.clicked(slotId, button, clickType, player);
