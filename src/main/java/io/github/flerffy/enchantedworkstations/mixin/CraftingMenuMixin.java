@@ -102,10 +102,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             return;
         }
 
-        if (getSlot(slotId).hasItem() && enchantedworkstations$needsRefresh(server)) {
-            enchantedworkstations$overflow = ItemStack.EMPTY;
-            enchantedworkstations$doubled = false;
-            slotsChanged(requireNonNull(resultSlots));
+        if (enchantedworkstations$refreshStaleResult(server)) {
             return;
         }
         try {
@@ -119,6 +116,17 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             enchantedworkstations$refundPercent = 0;
             enchantedworkstations$remainingCrafts = -1;
         }
+    }
+
+    @Unique
+    private boolean enchantedworkstations$refreshStaleResult(ServerLevel server) {
+        if (!getSlot(CraftingMenu.RESULT_SLOT).hasItem() || !enchantedworkstations$needsRefresh(server)) {
+            return false;
+        }
+        enchantedworkstations$overflow = ItemStack.EMPTY;
+        enchantedworkstations$doubled = false;
+        slotsChanged(requireNonNull(resultSlots));
+        return true;
     }
 
     @Unique
@@ -136,7 +144,14 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
     // Preserves recipe eligibility by checking before each transfer because vanilla clears the recipe on pickup.
     @Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
     private void prepareShiftCraft(Player player, int index, CallbackInfoReturnable<ItemStack> result) {
-        if (index != CraftingMenu.RESULT_SLOT || enchantedworkstations$remainingCrafts < 0) {
+        if (index != CraftingMenu.RESULT_SLOT) {
+            return;
+        }
+        // Protects direct transfers by validating the preview because other mods can bypass clicked.
+        if (enchantedworkstations$remainingCrafts < 0) {
+            if (player.level() instanceof ServerLevel server && enchantedworkstations$refreshStaleResult(server)) {
+                result.setReturnValue(ItemStack.EMPTY);
+            }
             return;
         }
         if (enchantedworkstations$remainingCrafts == 0) {
