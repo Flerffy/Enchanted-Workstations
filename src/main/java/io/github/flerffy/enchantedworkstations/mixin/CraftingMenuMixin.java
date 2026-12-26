@@ -102,7 +102,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             return;
         }
 
-        if (enchantedworkstations$refreshStaleResult(server)) {
+        if (enchantedworkstations$blockTransfer(player, server)) {
             return;
         }
         try {
@@ -119,8 +119,15 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
     }
 
     @Unique
-    private boolean enchantedworkstations$refreshStaleResult(ServerLevel server) {
-        if (!getSlot(CraftingMenu.RESULT_SLOT).hasItem() || !enchantedworkstations$needsRefresh(server)) {
+    private boolean enchantedworkstations$blockTransfer(Player player, ServerLevel server) {
+        if (!getSlot(CraftingMenu.RESULT_SLOT).hasItem()) {
+            return false;
+        }
+        // Prevents partial payouts by checking the active menu because ResultSlot delivers overflow through it.
+        if (enchantedworkstations$doubled && (player.containerMenu != this || !stillValid(player))) {
+            return true;
+        }
+        if (!enchantedworkstations$needsRefresh(server)) {
             return false;
         }
         enchantedworkstations$overflow = ItemStack.EMPTY;
@@ -149,7 +156,7 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
         }
         // Protects direct transfers by validating the preview because other mods can bypass clicked.
         if (enchantedworkstations$remainingCrafts < 0) {
-            if (player.level() instanceof ServerLevel server && enchantedworkstations$refreshStaleResult(server)) {
+            if (player.level() instanceof ServerLevel server && enchantedworkstations$blockTransfer(player, server)) {
                 result.setReturnValue(ItemStack.EMPTY);
             }
             return;
