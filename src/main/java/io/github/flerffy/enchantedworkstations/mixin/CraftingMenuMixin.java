@@ -138,7 +138,15 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
 
     @Unique
     private boolean enchantedworkstations$needsRefresh(ServerLevel server) {
-        boolean canDouble = getSlot(CraftingMenu.RESULT_SLOT).getItem().isStackable() && enchantedworkstations$canDouble();
+        ItemStack preview = requireNonNull(getSlot(CraftingMenu.RESULT_SLOT).getItem());
+        ItemStack overflow = requireNonNull(enchantedworkstations$overflow);
+        // Detects replaced results by comparing the full preview stack with the reserved excess.
+        if (!overflow.isEmpty() && (preview.getCount() != overflow.getMaxStackSize()
+                || !ItemStack.isSameItemSameComponents(preview, overflow))) {
+            return true;
+        }
+
+        boolean canDouble = preview.isStackable() && enchantedworkstations$canDouble();
         if (canDouble != enchantedworkstations$doubled) {
             return true;
         }
