@@ -35,8 +35,8 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
     @Shadow @Final private ResultContainer resultSlots;
     @Unique private int enchantedworkstations$refundPercent;
     @Unique private int enchantedworkstations$remainingCrafts = -1;
-    @Unique private ItemStack enchantedworkstations$overflow = ItemStack.EMPTY;
-    @Unique private boolean enchantedworkstations$doubled;
+    @Unique private ItemStack enchantedworkstations$expectedPreview = ItemStack.EMPTY;
+    @Unique private int enchantedworkstations$overflowCount;
 
     private CraftingMenuMixin(MenuType<?> type, int containerId) {
         super(type, containerId);
@@ -59,25 +59,25 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
 
     @Override
     public ItemStack enchantedworkstations$prepareResult(ItemStack output) {
-        enchantedworkstations$overflow = ItemStack.EMPTY;
-        enchantedworkstations$doubled = !output.isEmpty() && output.isStackable() && enchantedworkstations$canDouble();
-        if (!enchantedworkstations$doubled) {
+        enchantedworkstations$expectedPreview = ItemStack.EMPTY;
+        enchantedworkstations$overflowCount = 0;
+        if (output.isEmpty() || !output.isStackable() || !enchantedworkstations$canDouble()) {
             return output;
         }
 
         int total = output.getCount() * 2;
-        int limit = output.getMaxStackSize();
-        if (total > limit) {
-            enchantedworkstations$overflow = output.copyWithCount(total - limit);
-        }
-        return output.copyWithCount(Math.min(total, limit));
+        int visibleCount = Math.min(total, output.getMaxStackSize());
+        enchantedworkstations$overflowCount = total - visibleCount;
+        // Preserves the expected result by giving the slot a copy because transfers mutate its stack.
+        enchantedworkstations$expectedPreview = output.copyWithCount(visibleCount);
+        return enchantedworkstations$expectedPreview.copy();
     }
 
     @Override
     public ItemStack enchantedworkstations$takeOverflow() {
-        ItemStack overflow = enchantedworkstations$overflow;
-        enchantedworkstations$overflow = ItemStack.EMPTY;
-        return overflow;
+        int count = enchantedworkstations$overflowCount;
+        enchantedworkstations$overflowCount = 0;
+        return count > 0 ? enchantedworkstations$expectedPreview.copyWithCount(count) : ItemStack.EMPTY;
     }
 
     @Override
@@ -124,14 +124,14 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
             return false;
         }
         // Prevents partial payouts by checking the active menu because ResultSlot delivers overflow through it.
-        if (enchantedworkstations$doubled && (player.containerMenu != this || !stillValid(player))) {
+        if (!enchantedworkstations$expectedPreview.isEmpty() && (player.containerMenu != this || !stillValid(player))) {
             return true;
         }
         if (!enchantedworkstations$needsRefresh(server)) {
             return false;
         }
-        enchantedworkstations$overflow = ItemStack.EMPTY;
-        enchantedworkstations$doubled = false;
+        enchantedworkstations$expectedPreview = ItemStack.EMPTY;
+        enchantedworkstations$overflowCount = 0;
         slotsChanged(requireNonNull(resultSlots));
         return true;
     }
@@ -139,15 +139,14 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
     @Unique
     private boolean enchantedworkstations$needsRefresh(ServerLevel server) {
         ItemStack preview = requireNonNull(getSlot(CraftingMenu.RESULT_SLOT).getItem());
-        ItemStack overflow = requireNonNull(enchantedworkstations$overflow);
-        // Detects replaced results by comparing the full preview stack with the reserved excess.
-        if (!overflow.isEmpty() && (preview.getCount() != overflow.getMaxStackSize()
-                || !ItemStack.isSameItemSameComponents(preview, overflow))) {
+        ItemStack expected = requireNonNull(enchantedworkstations$expectedPreview);
+        boolean wasDoubled = !expected.isEmpty();
+        if (wasDoubled && !ItemStack.matches(preview, expected)) {
             return true;
         }
 
         boolean canDouble = preview.isStackable() && enchantedworkstations$canDouble();
-        if (canDouble != enchantedworkstations$doubled) {
+        if (canDouble != wasDoubled) {
             return true;
         }
 
