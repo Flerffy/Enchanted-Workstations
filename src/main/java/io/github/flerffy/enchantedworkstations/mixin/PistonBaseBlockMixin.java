@@ -5,7 +5,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.flerffy.enchantedworkstations.data.TableEnchantments;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -25,14 +24,10 @@ abstract class PistonBaseBlockMixin {
         install.call(level, entity);
         if (level instanceof ServerLevel server && entity instanceof PistonMovingBlockEntity piston
                 && piston.getMovedState().getBlock() == Blocks.CRAFTING_TABLE) {
-            BlockPos destination = piston.getBlockPos();
+            BlockPos destination = requireNonNull(piston.getBlockPos());
             var reverseDirection = requireNonNull(piston.getMovementDirection().getOpposite());
             BlockPos source = requireNonNull(destination.relative(reverseDirection));
-            ItemEnchantments enchantments = TableEnchantments.get(server, source);
-            if (!enchantments.isEmpty()) {
-                TableEnchantments.set(server, source, ItemEnchantments.EMPTY);
-                TableEnchantments.set(server, destination, enchantments);
-            }
+            TableEnchantments.move(server, source, destination);
         }
     }
 }

@@ -136,6 +136,23 @@ public final class TableEnchantments {
         return Optional.of(grid);
     }
 
+    public static void move(ServerLevel level, @Nonnull BlockPos source, @Nonnull BlockPos destination) {
+        TableEnchantments tables = level.getChunkAt(source).getExistingDataOrNull(PLACED);
+        if (tables == null || !tables.byPosition.containsKey(source)) {
+            return;
+        }
+
+        // Prevents ingredient drops by removing the grid before clearing the source table.
+        ItemEnchantments enchantments = tables.byPosition.get(source);
+        StickyGrid grid = tables.grids.remove(source);
+        set(level, source, ItemEnchantments.EMPTY);
+        set(level, destination, enchantments);
+        if (grid != null) {
+            TableEnchantments target = level.getChunkAt(destination).getData(PLACED);
+            target.grids.put(destination.immutable(), grid.move());
+        }
+    }
+
     public static void set(ServerLevel level, @Nonnull BlockPos position, ItemEnchantments enchantments) {
         LevelChunk chunk = level.getChunkAt(position);
         TableEnchantments tables = chunk.getExistingDataOrNull(PLACED);

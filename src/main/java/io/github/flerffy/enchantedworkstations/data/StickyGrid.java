@@ -35,6 +35,16 @@ public final class StickyGrid extends SimpleContainer implements CraftingContain
         clearContent();
     }
 
+    // Leaves viewers at the old position by moving only the stacks into a fresh grid.
+    StickyGrid move() {
+        StickyGrid destination = new StickyGrid();
+        for (int index = 0; index < SIZE; index++) {
+            destination.setItem(index, requireNonNull(removeItemNoUpdate(index)));
+        }
+        detach();
+        return destination;
+    }
+
     StickyGrid() {
         super(SIZE);
     }
