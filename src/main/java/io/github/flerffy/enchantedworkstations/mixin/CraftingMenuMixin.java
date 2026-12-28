@@ -2,10 +2,12 @@ package io.github.flerffy.enchantedworkstations.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import io.github.flerffy.enchantedworkstations.config.ServerConfig;
+import io.github.flerffy.enchantedworkstations.data.StickyGrid;
 import io.github.flerffy.enchantedworkstations.enchantment.Conservation;
 import io.github.flerffy.enchantedworkstations.enchantment.CraftingSession;
 import io.github.flerffy.enchantedworkstations.enchantment.Measured;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -17,6 +19,7 @@ import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -94,9 +97,27 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
                 ? Conservation.refundPercent(server, requireNonNull(position), resultSlots.getRecipeUsed()) : 0, 0);
     }
 
+    // Protects shared ingredients by checking the active viewer because closed menus still reference the table's grid.
+    @Unique
+    private boolean enchantedworkstations$inactiveViewer(Player player) {
+        return player instanceof ServerPlayer viewer && getSlot(CraftingMenu.RESULT_SLOT + 1).container instanceof StickyGrid
+                && (viewer.containerMenu != this || viewer.hasDisconnected() || !stillValid(viewer));
+    }
+
+    @Override
+    @ParametersAreNonnullByDefault
+    public void handlePlacement(boolean placeAll, RecipeHolder<?> recipe, ServerPlayer player) {
+        if (!enchantedworkstations$inactiveViewer(player)) {
+            super.handlePlacement(placeAll, recipe, player);
+        }
+    }
+
     @Override
     @ParametersAreNonnullByDefault
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (enchantedworkstations$inactiveViewer(player)) {
+            return;
+        }
         if (slotId != CraftingMenu.RESULT_SLOT || !(player.level() instanceof ServerLevel server)) {
             super.clicked(slotId, button, clickType, player);
             return;
@@ -182,6 +203,10 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
     // Preserves recipe eligibility by checking before each transfer because vanilla clears the recipe on pickup.
     @Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
     private void prepareShiftCraft(Player player, int index, CallbackInfoReturnable<ItemStack> result) {
+        if (enchantedworkstations$inactiveViewer(player)) {
+            result.setReturnValue(ItemStack.EMPTY);
+            return;
+        }
         if (index != CraftingMenu.RESULT_SLOT) {
             return;
         }

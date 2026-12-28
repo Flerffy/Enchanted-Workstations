@@ -21,12 +21,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import javax.annotation.Nullable;
+
 import static java.util.Objects.requireNonNull;
 
 @Mixin(CraftingMenu.class)
 abstract class StickyMenuMixin {
     @Shadow @Final @Mutable private CraftingContainer craftSlots;
-    @Unique private ContainerListener enchantedworkstations$listener;
+    @Unique @Nullable private ContainerListener enchantedworkstations$listener;
 
     // Shares inputs by replacing the temporary grid before vanilla constructs the result and input slots.
     @Redirect(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
@@ -56,7 +58,7 @@ abstract class StickyMenuMixin {
     // Rejects a replacement table by checking the original grid because vanilla only checks block type and distance.
     @Inject(method = "stillValid", at = @At("HEAD"), cancellable = true)
     private void checkGrid(Player player, CallbackInfoReturnable<Boolean> result) {
-        if (craftSlots instanceof StickyGrid grid && !grid.isAttached()) {
+        if (craftSlots instanceof StickyGrid grid && (!grid.isAttached() || enchantedworkstations$listener == null)) {
             result.setReturnValue(false);
         }
     }
@@ -67,7 +69,11 @@ abstract class StickyMenuMixin {
             cancellable = true)
     private void closeGrid(Player player, CallbackInfo callback) {
         if (craftSlots instanceof StickyGrid grid) {
-            grid.removeListener(requireNonNull(enchantedworkstations$listener));
+            ContainerListener listener = enchantedworkstations$listener;
+            if (listener != null) {
+                grid.removeListener(listener);
+                enchantedworkstations$listener = null;
+            }
             callback.cancel();
         }
     }
