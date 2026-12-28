@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "CraftingMenuMixin",
+    "StickyMenuMixin",
     "ResultSlotMixin",
     "CraftingTableItemMixin",
     "CraftingTableBlockMixin",

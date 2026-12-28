@@ -4,8 +4,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.flerffy.enchantedworkstations.EnchantedWorkstations;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
@@ -21,25 +24,34 @@ import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
 import static java.util.Objects.requireNonNull;
 
 public final class TableEnchantments {
-    public record Entry(BlockPos position, ItemEnchantments enchantments) {
-        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public record Entry(BlockPos position, ItemEnchantments enchantments) {}
+
+    private record SavedTable(BlockPos position, ItemEnchantments enchantments, Optional<StickyGrid> grid) {
+        private static final Codec<SavedTable> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.fieldOf("position").forGetter(entry -> entry.position()),
-                ItemEnchantments.CODEC.fieldOf("enchantments").forGetter(entry -> entry.enchantments())
-        ).apply(instance, Entry::new));
+                ItemEnchantments.CODEC.fieldOf("enchantments").forGetter(entry -> entry.enchantments()),
+                StickyGrid.CODEC.optionalFieldOf("grid").forGetter(entry -> entry.grid())
+        ).apply(instance, SavedTable::new));
     }
 
-    private static final Codec<TableEnchantments> CODEC = Entry.CODEC.listOf().xmap(entries -> {
+    private static final ResourceLocation STICKY = ResourceLocation.fromNamespaceAndPath(EnchantedWorkstations.MOD_ID, "sticky");
+    private static final Codec<TableEnchantments> CODEC = SavedTable.CODEC.listOf().xmap(entries -> {
         TableEnchantments tables = new TableEnchantments();
-        entries.forEach(entry -> tables.byPosition.put(entry.position(), entry.enchantments()));
+        entries.forEach(entry -> {
+            tables.byPosition.put(entry.position(), entry.enchantments());
+            entry.grid().ifPresent(grid -> tables.grids.put(entry.position(), grid));
+        });
         return tables;
     }, tables -> tables.byPosition.entrySet().stream()
-            .map(entry -> new Entry(entry.getKey(), entry.getValue())).toList());
+            .map(entry -> new SavedTable(entry.getKey(), entry.getValue(),
+                    Optional.ofNullable(tables.grids.get(entry.getKey())).filter(grid -> !grid.isEmpty()))).toList());
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(requireNonNull(NeoForgeRegistries.ATTACHMENT_TYPES), EnchantedWorkstations.MOD_ID);
@@ -52,6 +64,7 @@ public final class TableEnchantments {
             "table_harvest", () -> AttachmentType.builder(() -> new Entry(BlockPos.ZERO, ItemEnchantments.EMPTY)).build()));
 
     private final Map<BlockPos, ItemEnchantments> byPosition = new HashMap<>();
+    private final Map<BlockPos, StickyGrid> grids = new HashMap<>();
     @Nullable private BlockPos changedPosition;
 
     public static Set<BlockPos> glintPositions(LevelChunk chunk) {
@@ -107,12 +120,33 @@ public final class TableEnchantments {
         return tables == null ? ItemEnchantments.EMPTY : tables.byPosition.getOrDefault(position, ItemEnchantments.EMPTY);
     }
 
+    public static Optional<StickyGrid> openGrid(ServerLevel level, @Nonnull BlockPos position) {
+        LevelChunk chunk = level.getChunkAt(position);
+        TableEnchantments tables = chunk.getExistingDataOrNull(PLACED);
+        if (tables == null || !tables.byPosition.containsKey(position)) {
+            return Optional.empty();
+        }
+        var registry = level.registryAccess().registryOrThrow(requireNonNull(Registries.ENCHANTMENT));
+        var sticky = registry.getHolder(requireNonNull(STICKY));
+        if (sticky.isEmpty() || tables.byPosition.get(position).getLevel(requireNonNull(sticky.get())) == 0) {
+            return Optional.empty();
+        }
+        StickyGrid grid = tables.grids.computeIfAbsent(position.immutable(), key -> new StickyGrid());
+        grid.bind(chunk);
+        return Optional.of(grid);
+    }
+
     public static void set(ServerLevel level, @Nonnull BlockPos position, ItemEnchantments enchantments) {
         LevelChunk chunk = level.getChunkAt(position);
         TableEnchantments tables = chunk.getExistingDataOrNull(PLACED);
         if (enchantments.isEmpty()) {
             if (tables == null || tables.byPosition.remove(position) == null) {
                 return;
+            }
+            StickyGrid grid = tables.grids.remove(position);
+            if (grid != null) {
+                Containers.dropContents(level, position, grid);
+                grid.detach();
             }
             if (tables.byPosition.isEmpty()) {
                 chunk.removeData(PLACED);
