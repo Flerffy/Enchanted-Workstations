@@ -155,21 +155,46 @@ abstract class CraftingMenuMixin extends RecipeBookMenu<CraftingInput, CraftingR
         return canDouble && recipe != null && server.getRecipeManager().byKey(requireNonNull(recipe.id())).orElse(null) != recipe;
     }
 
+    @Unique
+    private boolean enchantedworkstations$hasRoomForResult(Player player) {
+        ItemStack output = requireNonNull(enchantedworkstations$expectedPreview);
+        if (output.isEmpty()) {
+            return true;
+        }
+
+        // Prevents partial transfers by counting space for both the visible stack and its overflow.
+        var inventory = player.getInventory();
+        int remaining = output.getCount() + enchantedworkstations$overflowCount;
+        int limit = inventory.getMaxStackSize(output);
+        for (ItemStack stack : inventory.items) {
+            if (stack.isEmpty()) {
+                remaining -= limit;
+            } else if (ItemStack.isSameItemSameComponents(output, requireNonNull(stack))) {
+                remaining -= Math.max(0, limit - stack.getCount());
+            }
+            if (remaining <= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Preserves recipe eligibility by checking before each transfer because vanilla clears the recipe on pickup.
     @Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
     private void prepareShiftCraft(Player player, int index, CallbackInfoReturnable<ItemStack> result) {
         if (index != CraftingMenu.RESULT_SLOT) {
             return;
         }
-        // Protects direct transfers by validating the preview because other mods can bypass clicked.
-        if (enchantedworkstations$remainingCrafts < 0) {
-            if (player.level() instanceof ServerLevel server && enchantedworkstations$blockTransfer(player, server)) {
-                result.setReturnValue(ItemStack.EMPTY);
-            }
+        boolean directTransfer = enchantedworkstations$remainingCrafts < 0;
+        if (directTransfer && player.level() instanceof ServerLevel server && enchantedworkstations$blockTransfer(player, server)) {
+            result.setReturnValue(ItemStack.EMPTY);
             return;
         }
-        if (enchantedworkstations$remainingCrafts == 0) {
+        if (enchantedworkstations$remainingCrafts == 0 || !enchantedworkstations$hasRoomForResult(player)) {
             result.setReturnValue(ItemStack.EMPTY);
+            return;
+        }
+        if (directTransfer) {
             return;
         }
         enchantedworkstations$refundPercent = enchantedworkstations$calculateRefund(player);
