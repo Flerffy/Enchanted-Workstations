@@ -2,6 +2,7 @@
   "values": [
     "enchantedworkstations:conservation",
     "enchantedworkstations:measured",
-    "enchantedworkstations:sticky"
+    "enchantedworkstations:sticky",
+    "enchantedworkstations:storage"
   ]
 }
